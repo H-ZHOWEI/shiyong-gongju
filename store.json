@@ -1,0 +1,20 @@
+{
+  "name": "实用工具",
+  "description": "可扩展的 GUI 工具集：图片转 Word、Word 批量替换、批量打印、PDF 工具等，内置版本更新。",
+  "version": "1.4.5",
+  "platforms": [
+    "pc"
+  ],
+  "category": "办公工具",
+  "icon": "🧰",
+  "color": "#3B6EF5",
+  "tags": [
+    "Word",
+    "PDF",
+    "批量处理"
+  ],
+  "homepage": "https://github.com/H-ZHOWEI/shiyong-gongju",
+  "fallback": {
+    "pc": "dist/实用工具.exe"
+  }
+}
