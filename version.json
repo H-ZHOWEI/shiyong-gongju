@@ -1,9 +1,9 @@
 {
-  "version": "1.4.5",
+  "version": "1.5.0",
   "download_url": "https://raw.githubusercontent.com/H-ZHOWEI/shiyong-gongju/main/dist/%E5%AE%9E%E7%94%A8%E5%B7%A5%E5%85%B7.exe",
-  "notes": "新增专属应用图标（exe 文件图标与窗口标题栏图标）。",
-  "sha256": "a2ab91cda587b0cf4da0bf506fa15f90eecc60b0c196def9d31ac1052a2a2b09",
-  "size": 34879494,
-  "pub_date": "2026-11-16",
+  "notes": "左侧栏改为默认空白，新增「管理功能」：可自行添加/编辑/排序内置功能、预置网址与本地工具入口、自定义功能。",
+  "sha256": "8611f3cca637e2a56404439445ece519be5840978f3712c4e042010eff1a76f1",
+  "size": 34901723,
+  "pub_date": "2026-12-08",
   "mandatory": false
 }

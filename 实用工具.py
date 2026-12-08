@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-实用工具 v1.4.3  (单文件 GUI)
+实用工具 v1.5.0  (单文件 GUI)
 ================================
 整合自多个独立小程序，统一在一个带图形界面的软件里：
   * FolderImg2Word   —— 文件夹图片 -> Word（A4 / 2x2 / 7x11cm）
@@ -9,6 +9,8 @@
                          （保留原格式 / 正则 / 备份 / 页眉页脚表格 / 子文件夹 / 可停止）
   * 批量打印（PDF）   —— 内置，调用系统自带 PDF 打印能力
   * PDF工具           —— 跳转 PDF24 在线工具
+  * 功能管理（v1.5.0）—— 左侧栏默认空，用户自行添加内置/预置/自定义功能
+                         预置功能来自「G://待删除//实用工具」里的网址、脚本和本地工具入口
 
 内置「版本更新」：
   - 顶部常驻版本号 + 「检查更新」按钮；每次启动后台静默检查新版本
@@ -1341,6 +1343,217 @@ class TranslateTool(WebLinkTool):
 
 
 # ============================================================
+# 功能管理：预置功能 / 自定义功能 / 配置持久化
+#   用户决定左侧栏显示哪些功能；默认一个都不显示。
+# ============================================================
+TOOL_SOURCE_ROOT = r'G:\待删除\实用工具'
+
+# 内置功能工厂（功能本体在文件后面定义，lambda 在运行时才求值）
+BUILTIN_TOOLS = [
+    {'id': 'builtin_folder', 'name': '文件夹图片 → Word', 'type': 'builtin',
+     'factory': lambda: FolderTool()},
+    {'id': 'builtin_excel', 'name': 'Excel 图片 → Word', 'type': 'builtin',
+     'factory': lambda: ExcelTool()},
+    {'id': 'builtin_docx', 'name': 'Word 批量替换', 'type': 'builtin',
+     'factory': lambda: DocxReplaceTool()},
+    {'id': 'builtin_print', 'name': '批量打印（PDF）', 'type': 'builtin',
+     'factory': lambda: PrintTool()},
+    {'id': 'builtin_pdf24', 'name': 'PDF工具（PDF24）', 'type': 'builtin',
+     'factory': lambda: LinkTool()},
+    {'id': 'builtin_translate', 'name': '沉浸式翻译', 'type': 'builtin',
+     'factory': lambda: TranslateTool()},
+]
+
+# 从 G:\待删除\实用工具 整理出来的预置功能（用户按需添加）
+PRESET_TOOLS = [
+    {'id': 'preset_ai_art', 'name': 'AI绘画工具', 'type': 'web',
+     'urls': ['https://vegaai.net/'],
+     'intro': '功能介绍：打开 AI 绘画工具网站（Vega AI）。\n用法：添加后点开此功能，点击网址即可在浏览器打开。'},
+    {'id': 'preset_pdf_all', 'name': 'PDF工具合集', 'type': 'web',
+     'urls': ['https://tools.pdf24.org/zh/all-tools'],
+     'intro': '功能介绍：PDF24 全工具集合页面，包含合并、分割、压缩、转换、水印等所有在线 PDF 工具。\n用法：点击网址在浏览器打开。'},
+    {'id': 'preset_ico_site', 'name': 'ico图片网站', 'type': 'web',
+     'urls': ['https://www.flaticon.com/search/3?word=kitten'],
+     'intro': '功能介绍：图标素材网站（Flaticon）的搜索页。\n用法：点击网址在浏览器打开，可在网站内搜索你需要的图标。'},
+    {'id': 'preset_to_ico', 'name': 'png/jpg/gif转ico网站', 'type': 'web',
+     'urls': ['https://www.ico51.cn/'],
+     'intro': '功能介绍：在线把 png / jpg / gif 图片转换成 Windows ico 图标文件。\n用法：点击网址在浏览器打开后上传图片。'},
+    {'id': 'preset_natfrp', 'name': '内网穿透网址', 'type': 'web',
+     'urls': ['https://www.natfrp.com/user/'],
+     'intro': '功能介绍：内网穿透服务（Sakura Frp）用户中心。\n用法：点击网址在浏览器打开。'},
+    {'id': 'preset_to_excel', 'name': '各种格式转换成Excel', 'type': 'web',
+     'urls': ['https://tg.jm189.cn/a/ocr/?weblogin=ok&wxl=not'],
+     'intro': '功能介绍：在线 OCR 识别，把图片 / PDF 等格式转换成 Excel 表格。\n用法：点击网址在浏览器打开后按网页提示上传文件。'},
+    {'id': 'preset_bili_download', 'name': '哔站视频下载网址', 'type': 'web',
+     'urls': ['https://snapany.com/zh/bilibili'],
+     'intro': '功能介绍：哔哩哔哩视频解析下载网站。\n用法：点击网址在浏览器打开，粘贴视频链接即可解析。'},
+    {'id': 'preset_waifu2x', 'name': '模糊图片变高清', 'type': 'web',
+     'urls': ['https://waifu2x.udp.jp/', 'https://unlimited.waifu2x.net/'],
+     'intro': '功能介绍：两个在线图片放大/降噪网站，用来把模糊图片变清晰。\n用法：任选一个网址点击打开，上传图片处理；两个网站可对比效果。'},
+    {'id': 'preset_color', 'name': '色彩网站', 'type': 'web',
+     'urls': ['https://color.adobe.com/zh/create/color-wheel'],
+     'intro': '功能介绍：Adobe 在线配色/色环工具。\n用法：点击网址在浏览器打开，选择配色方案。'},
+    {'id': 'preset_video_summary', 'name': '视频总结', 'type': 'web',
+     'urls': ['https://bibigpt.co/'],
+     'intro': '功能介绍：视频内容总结网站（BibiGPT）。\n用法：点击网址在浏览器打开，粘贴视频链接生成总结。'},
+    {'id': 'preset_wechat_multi', 'name': '微信多开', 'type': 'program',
+     'paths': [r'E:\Program Files (x86)\微信\Weixin\Weixin.exe'] * 2,
+     'intro': '功能介绍：一次启动两个微信进程，实现简单多开。\n用法：添加后点「▶ 启动」，会连续启动两次微信主程序。\n如果微信装在别的盘，请在「管理功能 → 编辑」里改路径。'},
+    {'id': 'preset_qqmusic', 'name': 'QQ音乐工具（VIP转mp3）', 'type': 'program',
+     'paths': [os.path.join(TOOL_SOURCE_ROOT, 'QQ音乐VIP转mp3', 'QQMusic', 'QQMusic', 'QQMusic.exe')],
+     'intro': '功能介绍：打开你放在资料文件夹里的绿色版 QQ音乐工具目录中的主程序。\n用法：添加后点「▶ 启动」；若提示找不到程序，请在「管理功能 → 编辑」里改路径。\n本软件只负责启动本机已有的程序，不内置、不修改任何音乐文件。'},
+    {'id': 'preset_musictag', 'name': '补全下载歌曲信息', 'type': 'folder',
+     'paths': [os.path.join(TOOL_SOURCE_ROOT, '补全下载歌曲信息')],
+     'extra_files': [os.path.join(TOOL_SOURCE_ROOT, '补全下载歌曲信息', '升级前请先读.txt')],
+     'intro': '功能介绍：打开「补全下载歌曲信息」工具文件夹，里面是多个版本的 MusicTag 压缩包。\n用法：点击“📂 打开文件夹”查看；“升级前请先读.txt”里有版本升级说明。\n如文件夹被移动，请在「管理功能 → 编辑」里改路径。'},
+]
+
+
+def _config_path():
+    """配置文件放在用户 APPDATA，避免 exe 目录只读或更新时被覆盖。"""
+    base = os.environ.get('APPDATA') or os.path.expanduser('~')
+    d = os.path.join(base, '实用工具')
+    try:
+        os.makedirs(d, exist_ok=True)
+    except Exception:
+        pass
+    return os.path.join(d, 'tools_config.json')
+
+
+def load_tool_config():
+    """读取已启用的功能列表；首次启动默认空列表。"""
+    try:
+        with open(_config_path(), 'r', encoding='utf-8') as f:
+            cfg = json.load(f)
+        if isinstance(cfg, dict) and isinstance(cfg.get('enabled'), list):
+            return cfg
+    except Exception:
+        pass
+    return {'enabled': []}
+
+
+def save_tool_config(cfg):
+    try:
+        with open(_config_path(), 'w', encoding='utf-8') as f:
+            json.dump(cfg, f, ensure_ascii=False, indent=2)
+        return True
+    except Exception as e:
+        print('save config failed:', e)
+        return False
+
+
+def spec_for_menu(item):
+    """把内置/预置条目转成可写入配置的规范（去掉 factory 等运行时对象）。"""
+    return {k: v for k, v in item.items() if k != 'factory'}
+
+
+class WebShortcutTool(Tool):
+    """网址快捷入口：一个或多个网址，点开即在浏览器打开。"""
+
+    def __init__(self, spec):
+        self.spec = spec
+        self.name = spec.get('name', '网址')
+        self.intro = spec.get('intro', '功能介绍：点击下面的链接在浏览器中打开对应网站。')
+        self.urls = spec.get('urls') or []
+
+    def build(self, parent, app):
+        self.app = app
+        f = ttk.LabelFrame(parent, text='网址快捷入口', padding=12)
+        f.pack(fill='both', expand=True, padx=8, pady=8)
+        ttk.Label(f, text=self.name, font='AppBig', foreground='#1f3a5f').pack(anchor='w', pady=(0, 10))
+        if not self.urls:
+            ttk.Label(f, text='（还没有网址，请在「管理功能 → 编辑」里添加）',
+                      foreground='#888').pack(anchor='w')
+        for url in self.urls:
+            lbl = tk.Label(f, text=url, fg='#1a73e8', cursor='hand2', font='AppLink',
+                           anchor='w', justify='left', wraplength=560, bg='white')
+            lbl.pack(fill='x', anchor='w', pady=3)
+            lbl.bind('<Button-1>', lambda e, u=url: self._open(u))
+        ttk.Button(f, text='🌐 打开全部链接', style='Accent.TButton',
+                   command=self._open_all).pack(anchor='w', pady=(12, 0))
+        ttk.Label(f, text='（点击任一网址即可单独打开；想改网址请在「管理功能 → 编辑」里修改）',
+                  foreground='#888').pack(anchor='w', pady=(10, 0))
+
+    def _open(self, url):
+        try:
+            webbrowser.open(url)
+            self.app.log('已打开网址：' + url)
+        except Exception as e:
+            self.app.log('打开网址失败：' + str(e))
+
+    def _open_all(self):
+        for url in self.urls:
+            self._open(url)
+
+
+class LocalLaunchTool(Tool):
+    """本地程序 / 文件夹入口：启动程序或打开文件夹，路径可编辑。"""
+
+    def __init__(self, spec):
+        self.spec = spec
+        self.name = spec.get('name', '本地工具')
+        self.intro = spec.get('intro', '功能介绍：启动本机已有的程序或打开文件夹。')
+        self.paths = spec.get('paths') or []
+        self.extra_files = spec.get('extra_files') or []
+        self.is_folder = spec.get('type') == 'folder'
+
+    def build(self, parent, app):
+        self.app = app
+        f = ttk.LabelFrame(parent, text='本地工具', padding=12)
+        f.pack(fill='both', expand=True, padx=8, pady=8)
+        ttk.Label(f, text=self.name, font='AppBig', foreground='#1f3a5f').pack(anchor='w', pady=(0, 10))
+        for p in self.paths:
+            ok = os.path.exists(p)
+            ttk.Label(f, text=('✓ ' if ok else '✗ ') + p, foreground='#2e7d32' if ok else '#c62828',
+                      wraplength=560, anchor='w', justify='left').pack(fill='x', anchor='w', pady=3)
+        if self.is_folder:
+            ttk.Button(f, text='📂 打开文件夹', style='Accent.TButton',
+                       command=self._run).pack(anchor='w', pady=(12, 0))
+        else:
+            ttk.Button(f, text='▶ 启动', style='Accent.TButton',
+                       command=self._run).pack(anchor='w', pady=(12, 0))
+        for extra in self.extra_files:
+            ttk.Button(f, text='📄 打开说明：' + os.path.basename(extra),
+                       style='Link.TButton', command=lambda p=extra: self._start(p)).pack(anchor='w', pady=(6, 0))
+        ttk.Label(f, text='（路径不存在时请在「管理功能 → 编辑」里改成你本机实际位置）',
+                  foreground='#888').pack(anchor='w', pady=(10, 0))
+
+    def _start(self, p):
+        try:
+            os.startfile(p)
+            self.app.log('已打开：' + p)
+            return True
+        except Exception as e:
+            self.app.log('打开失败：%s → %s' % (p, e))
+            return False
+
+    def _run(self):
+        for p in self.paths:
+            if not os.path.exists(p):
+                self.app.log('找不到路径（请在管理功能里修改）：' + p)
+            else:
+                self._start(p)
+
+
+def make_tool(spec):
+    """根据配置里的 spec 造出功能实例。"""
+    typ = spec.get('type')
+    if typ == 'builtin':
+        for b in BUILTIN_TOOLS:
+            if b['id'] == spec.get('id'):
+                try:
+                    return b['factory']()
+                except Exception as e:
+                    print('builtin tool failed:', e)
+        return None
+    if typ == 'web':
+        return WebShortcutTool(spec)
+    if typ in ('program', 'folder'):
+        return LocalLaunchTool(spec)
+    return None
+
+
+# ============================================================
 # Word 批量替换（整合自 E:\docx批量替换\reminder_app.py）
 #   保留原格式（按 run 替换）/ 支持正则 / 备份 / 页眉页脚表格 / 子文件夹 / 可停止
 # ============================================================
@@ -1765,13 +1978,16 @@ class App:
         self.last_output_is_folder = False
         self._apply_styles()
         self._build_ui()
-        self.tools = [FolderTool(), ExcelTool(), DocxReplaceTool(), PrintTool(),
-                      LinkTool(), TranslateTool()]
+        self.tool_specs = load_tool_config().get('enabled', [])
+        self.tools = [t for t in (make_tool(s) for s in self.tool_specs) if t is not None]
         self._current = None
         self._build_nav()
-        self._select(0)
-        self.log('欢迎使用「实用工具」v' + APP_VERSION + ' —— 选择左侧功能，配置后点「开始」。')
-        self.log('已整合：文件夹图片→Word / Excel图片→Word / Word批量替换 / 批量打印 / PDF工具 / 沉浸式翻译。')
+        if self.tools:
+            self._select(0)
+        else:
+            self._show_empty_panel()
+        self.log('欢迎使用「实用工具」v' + APP_VERSION + ' —— 左侧功能由你自己决定。')
+        self.log('第一次使用请点左侧底部「⚙ 管理功能」（或顶部菜单 功能 → 管理功能）添加需要的功能；默认不显示任何功能。')
         self.log('右侧栏实时显示「成品」与「历史记录」，双击列表项即可打开对应成品。')
         self.log('每个功能顶部都有「❔ 功能介绍」按钮，点开即可看详细说明。')
         self.log('顶部「检查更新」可手动检查；每次启动也会后台静默检查新版本。')
@@ -1836,6 +2052,10 @@ class App:
         self.nav_frame.pack_propagate(False)
         tk.Label(self.nav_frame, text='功能列表', bg='#f4f6f8', fg='#34495e',
                  font='AppNavTitle').pack(anchor='w', padx=14, pady=(12, 6))
+        self.nav_list = tk.Frame(self.nav_frame, bg='#f4f6f8')
+        self.nav_list.pack(side='top', fill='both', expand=True)
+        ttk.Button(self.nav_frame, text='⚙ 管理功能', command=self.open_tool_manager,
+                   style='Link.TButton').pack(side='bottom', fill='x', padx=6, pady=(4, 10))
 
         self.panel = tk.Frame(body, bg='white')
         self.panel.pack(side='left', fill='both', expand=True)
@@ -1932,6 +2152,9 @@ class App:
         m_set.add_command(label='恢复默认字体', command=lambda: self.set_font_scale(1.0))
         m_set.add_command(label='关于「实用工具」', command=self._show_about)
         menubar.add_cascade(label='设置', menu=m_set)
+        m_func = tk.Menu(menubar, tearoff=0)
+        m_func.add_command(label='管理功能…', command=self.open_tool_manager)
+        menubar.add_cascade(label='功能', menu=m_func)
         self.root.config(menu=menubar)
 
     def set_font_scale(self, scale):
@@ -1960,14 +2183,50 @@ class App:
 
     # ---------- 导航 ----------
     def _build_nav(self):
+        for w in self.nav_list.winfo_children():
+            w.destroy()
         self.nav_buttons = []
         for i, t in enumerate(self.tools):
-            b = tk.Button(self.nav_frame, text=t.name, anchor='w',
+            b = tk.Button(self.nav_list, text=t.name, anchor='w',
                           relief='flat', bg='#f4f6f8', fg='#2c3e50',
                           font='AppBase', padx=14, pady=8,
                           command=lambda idx=i: self._select(idx))
             b.pack(side='top', fill='x', padx=6, pady=2)
             self.nav_buttons.append(b)
+
+    def _show_empty_panel(self):
+        """左侧没有启用任何功能时的引导页。"""
+        for w in self.panel.winfo_children():
+            w.destroy()
+        f = tk.Frame(self.panel, bg='white')
+        f.pack(fill='both', expand=True)
+        tk.Label(f, text='左侧还没有功能', font='AppTitle', bg='white',
+                 fg='#1f3a5f').pack(pady=(140, 8))
+        tk.Label(f, text='点下面的按钮，从内置功能、预置网址/工具里添加你需要的；'
+                         '也可以完全自定义一个功能。',
+                 font='AppIntro', bg='white', fg='#666', wraplength=520,
+                 justify='center').pack()
+        ttk.Button(f, text='⚙ 管理功能 / 添加功能', command=self.open_tool_manager,
+                   style='Accent.TButton').pack(pady=(24, 0))
+        tk.Label(f, text='（默认不显示任何功能，添加后会自动记住，下次打开仍在）',
+                 font='AppSmall', bg='white', fg='#999').pack(pady=(14, 0))
+
+    def reload_tools(self):
+        """配置变化后重建左侧栏与主区域。"""
+        self.tool_specs = load_tool_config().get('enabled', [])
+        self.tools = [t for t in (make_tool(s) for s in self.tool_specs) if t is not None]
+        self._current = None
+        self._build_nav()
+        if self.tools:
+            self._select(0)
+        else:
+            self._show_empty_panel()
+
+    def open_tool_manager(self):
+        try:
+            ToolManager(self)
+        except Exception as e:
+            messagebox.showerror('功能管理', '打开功能管理失败：%s' % e)
 
     def _select(self, idx):
         self._current = self.tools[idx]
@@ -2411,6 +2670,236 @@ class App:
 
 
 # ============================================================
+# 功能管理窗口
+# ============================================================
+_TYPE_LABEL = {'builtin': '内置功能', 'web': '网址', 'program': '本地程序', 'folder': '文件夹'}
+
+
+class ToolEditDialog(tk.Toplevel):
+    """新增自定义功能 / 编辑已有功能的名称、类型、网址或路径、介绍。"""
+
+    def __init__(self, parent, spec=None, on_ok=None):
+        super().__init__(parent)
+        self.spec = spec
+        self.on_ok = on_ok
+        self.title('新增自定义功能' if spec is None else '编辑功能')
+        self.geometry('620x520')
+        self.transient(parent)
+        self.grab_set()
+        self.resizable(False, False)
+
+        f = tk.Frame(self)
+        f.pack(fill='both', expand=True, padx=16, pady=14)
+
+        tk.Label(f, text='功能名称：', font='AppBold').pack(anchor='w')
+        self.name_var = tk.StringVar(value=(spec or {}).get('name', ''))
+        ttk.Entry(f, textvariable=self.name_var, font='AppBase').pack(fill='x', pady=(2, 10))
+
+        tk.Label(f, text='功能类型：', font='AppBold').pack(anchor='w')
+        self.type_var = tk.StringVar(value=(spec or {}).get('type', 'web'))
+        cb = ttk.Combobox(f, textvariable=self.type_var, state='readonly',
+                          values=['web', 'program', 'folder'])
+        cb.pack(fill='x', pady=(2, 10))
+        cb.bind('<<ComboboxSelected>>', lambda e: self._hint())
+
+        self.content_label = tk.Label(f, text='网址（每行一个）：', font='AppBold')
+        self.content_label.pack(anchor='w')
+        self.content = tk.Text(f, height=8, font='AppMono', wrap='none')
+        self.content.pack(fill='both', expand=True, pady=(2, 6))
+        vals = (spec or {}).get('urls') or (spec or {}).get('paths') or []
+        self.content.insert('1.0', '\n'.join(vals))
+        self.hint = tk.Label(f, text='', foreground='#888', font='AppSmall', anchor='w')
+        self.hint.pack(fill='x')
+        self._hint()
+
+        tk.Label(f, text='功能介绍（给小白看的说明）：', font='AppBold').pack(anchor='w', pady=(8, 0))
+        self.intro = tk.Text(f, height=6, font='AppBase', wrap='word')
+        self.intro.pack(fill='both', expand=True, pady=(2, 6))
+        self.intro.insert('1.0', (spec or {}).get('intro', '功能介绍：\n用法：'))
+
+        bar = tk.Frame(f)
+        bar.pack(fill='x', pady=(10, 0))
+        ttk.Button(bar, text='保存', style='Accent.TButton', command=self._save).pack(side='right')
+        ttk.Button(bar, text='取消', command=self.destroy).pack(side='right', padx=6)
+
+    def _hint(self):
+        t = self.type_var.get()
+        if t == 'web':
+            self.content_label.config(text='网址（每行一个，点击时分别打开）：')
+            self.hint.config(text='网址请写完整，例如 https://example.com/')
+        elif t == 'program':
+            self.content_label.config(text='本机程序路径（每行一个；多开就写多行同一个程序）：')
+            self.hint.config(text='程序只是快捷入口，本软件不会修改它；路径写错时界面会显示红色 ✗。')
+        else:
+            self.content_label.config(text='文件夹路径（每行一个）：')
+            self.hint.config(text='点“打开文件夹”时用资源管理器打开这个路径。')
+
+    def _save(self):
+        name = self.name_var.get().strip()
+        typ = self.type_var.get()
+        raw = [x.strip() for x in self.content.get('1.0', 'end').splitlines() if x.strip()]
+        if not name:
+            messagebox.showwarning('提示', '请填写功能名称。', parent=self)
+            return
+        if typ not in ('web', 'program', 'folder'):
+            messagebox.showwarning('提示', '请选择功能类型。', parent=self)
+            return
+        if not raw:
+            messagebox.showwarning('提示', '请至少填写一个网址或路径。', parent=self)
+            return
+        intro = self.intro.get('1.0', 'end').strip()
+        new = dict(self.spec or {})
+        new.update({'id': (self.spec or {}).get('id') or ('custom_' + datetime.now().strftime('%Y%m%d%H%M%S')),
+                    'name': name, 'type': typ, 'intro': intro})
+        if typ == 'web':
+            new['urls'] = raw
+            new.pop('paths', None)
+        else:
+            new['paths'] = raw
+            new.pop('urls', None)
+        if self.on_ok:
+            self.on_ok(new)
+        self.destroy()
+
+
+class ToolManager(tk.Toplevel):
+    """决定左侧栏显示哪些功能：内置 / 预置 / 自定义，可排序。"""
+
+    def __init__(self, app):
+        super().__init__(app.root)
+        self.app = app
+        self.cfg = load_tool_config()
+        self.enabled = list(self.cfg.get('enabled', []))
+        self.title('管理功能 —— 决定左侧栏显示什么')
+        self.geometry('820x560')
+        self.transient(app.root)
+        self.grab_set()
+        self.resizable(False, False)
+
+        top = tk.Label(self, text='左侧栏显示哪些功能，完全由你决定（默认不显示任何功能）。',
+                       font='AppBold', bg='#eef3f8', anchor='w', padx=14, pady=12)
+        top.pack(fill='x')
+
+        body = tk.Frame(self)
+        body.pack(fill='both', expand=True, padx=14, pady=8)
+
+        left = tk.Frame(body)
+        left.pack(side='left', fill='both', expand=True)
+        tk.Label(left, text='可添加的功能', font='AppBold', anchor='w').pack(fill='x')
+        self.avail_tree = self._make_tree(left)
+
+        mid = tk.Frame(body)
+        mid.pack(side='left', fill='y', padx=10)
+        ttk.Button(mid, text='→ 添加', command=self._add).pack(fill='x', pady=6)
+        ttk.Button(mid, text='← 移除', command=self._remove).pack(fill='x', pady=6)
+        tk.Frame(mid, height=30).pack()
+        ttk.Button(mid, text='↑ 上移', command=lambda: self._move(-1)).pack(fill='x', pady=6)
+        ttk.Button(mid, text='↓ 下移', command=lambda: self._move(1)).pack(fill='x', pady=6)
+
+        right = tk.Frame(body)
+        right.pack(side='left', fill='both', expand=True)
+        tk.Label(right, text='已启用（左侧栏顺序）', font='AppBold', anchor='w').pack(fill='x')
+        self.enabled_tree = self._make_tree(right)
+
+        bar = tk.Frame(self)
+        bar.pack(fill='x', padx=14, pady=(4, 14))
+        ttk.Button(bar, text='新增自定义功能…', command=self._new).pack(side='left')
+        ttk.Button(bar, text='编辑选中…', command=self._edit).pack(side='left', padx=8)
+        ttk.Button(bar, text='完成', style='Accent.TButton', command=self.destroy).pack(side='right')
+        tk.Label(self, text='修改会立即生效并自动保存；删除只是从侧栏移除，不会删除任何文件。',
+                 font='AppSmall', fg='#888').pack(side='bottom', pady=(0, 6))
+
+        self._refresh()
+
+    def _make_tree(self, parent):
+        tree = ttk.Treeview(parent, columns=('name', 'type'), show='headings', height=16)
+        tree.heading('name', text='功能名称')
+        tree.heading('type', text='类型')
+        tree.column('name', width=300, anchor='w')
+        tree.column('type', width=90, anchor='center')
+        tree.pack(fill='both', expand=True)
+        return tree
+
+    def _refresh(self):
+        for t in (self.avail_tree, self.enabled_tree):
+            for i in t.get_children():
+                t.delete(i)
+        used = set(s.get('id') for s in self.enabled)
+        for item in BUILTIN_TOOLS + PRESET_TOOLS:
+            if item['id'] not in used:
+                self.avail_tree.insert('', 'end', iid=item['id'],
+                                       values=(item['name'], _TYPE_LABEL.get(item['type'], item['type'])))
+        for i, s in enumerate(self.enabled):
+            self.enabled_tree.insert('', 'end', iid=s.get('id', 'custom_%d' % i),
+                                     values=(s.get('name', '未命名'), _TYPE_LABEL.get(s.get('type'), s.get('type'))))
+
+    def _save(self):
+        if not save_tool_config({'enabled': self.enabled}):
+            messagebox.showerror('保存失败', '配置文件写入失败，修改可能不会被记住。', parent=self)
+            return False
+        self.app.reload_tools()
+        return True
+
+    def _add(self):
+        sel = self.avail_tree.selection()
+        if not sel:
+            messagebox.showinfo('提示', '请先在左边选中一个功能。', parent=self)
+            return
+        for item in BUILTIN_TOOLS + PRESET_TOOLS:
+            if item['id'] == sel[0]:
+                self.enabled.append(spec_for_menu(item))
+                break
+        self._save()
+        self._refresh()
+
+    def _remove(self):
+        sel = self.enabled_tree.selection()
+        if not sel:
+            messagebox.showinfo('提示', '请先在右边选中一个功能。', parent=self)
+            return
+        self.enabled = [s for s in self.enabled if s.get('id') != sel[0]]
+        self._save()
+        self._refresh()
+
+    def _move(self, delta):
+        sel = self.enabled_tree.selection()
+        if not sel:
+            return
+        idx = next((i for i, s in enumerate(self.enabled) if s.get('id') == sel[0]), -1)
+        j = idx + delta
+        if idx < 0 or j < 0 or j >= len(self.enabled):
+            return
+        self.enabled[idx], self.enabled[j] = self.enabled[j], self.enabled[idx]
+        self._save()
+        self._refresh()
+        self.enabled_tree.selection_set(sel[0])
+
+    def _new(self):
+        def ok(spec):
+            self.enabled.append(spec)
+            self._save()
+            self._refresh()
+        ToolEditDialog(self, None, ok)
+
+    def _edit(self):
+        sel = self.enabled_tree.selection()
+        if not sel:
+            messagebox.showinfo('提示', '请先在右边选中一个功能。', parent=self)
+            return
+        idx = next((i for i, s in enumerate(self.enabled) if s.get('id') == sel[0]), -1)
+        if idx < 0:
+            return
+        if self.enabled[idx].get('type') == 'builtin':
+            messagebox.showinfo('提示', '内置功能不能编辑，移除后可从左边重新添加。', parent=self)
+            return
+        def ok(spec):
+            self.enabled[idx] = spec
+            self._save()
+            self._refresh()
+        ToolEditDialog(self, self.enabled[idx], ok)
+
+
+# ============================================================
 # 入口
 # ============================================================
 def _selftest():
@@ -2517,6 +3006,26 @@ def _selftest():
         srv.shutdown()
         os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
+    # 6) 功能管理：默认空侧栏 + 预置功能都能实例化 + 配置读写
+    _old_cfg_path = _config_path
+    try:
+        _test_cfg = os.path.join(tempfile.gettempdir(), '_shiyonggongju_selftest_config.json')
+        if os.path.exists(_test_cfg):
+            os.remove(_test_cfg)
+        globals()['_config_path'] = lambda: _test_cfg
+        assert load_tool_config() == {'enabled': []}, '默认应为不启用任何功能'
+        assert len(BUILTIN_TOOLS) == 6 and len(PRESET_TOOLS) == 13, '预置功能数量不符'
+        for _item in BUILTIN_TOOLS + PRESET_TOOLS:
+            _spec = spec_for_menu(_item)
+            _tool = make_tool(_spec)
+            assert _tool is not None and getattr(_tool, 'intro', ''), '功能缺少介绍或无法实例化: %s' % _spec
+        _demo = [spec_for_menu(PRESET_TOOLS[0]), spec_for_menu(PRESET_TOOLS[-1])]
+        assert save_tool_config({'enabled': _demo})
+        assert [s.get('id') for s in load_tool_config()['enabled']] == [s['id'] for s in _demo]
+        os.remove(_test_cfg)
+    finally:
+        globals()['_config_path'] = _old_cfg_path
+    print('功能管理：默认空 / 6内置+13预置 / 配置读写 OK')
     print('selftest OK')
 
 
