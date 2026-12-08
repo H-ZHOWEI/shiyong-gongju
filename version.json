@@ -1,9 +1,9 @@
 {
-  "version": "1.5.0",
+  "version": "1.5.1",
   "download_url": "https://raw.githubusercontent.com/H-ZHOWEI/shiyong-gongju/main/dist/%E5%AE%9E%E7%94%A8%E5%B7%A5%E5%85%B7.exe",
-  "notes": "左侧栏改为默认空白，新增「管理功能」：可自行添加/编辑/排序内置功能、预置网址与本地工具入口、自定义功能。",
-  "sha256": "8611f3cca637e2a56404439445ece519be5840978f3712c4e042010eff1a76f1",
-  "size": 34901723,
+  "notes": "修复版本号未同步导致更新后仍反复提示「发现新版本」的问题；标题栏版本改为动态显示。",
+  "sha256": "db7af3a389f1d7b6d6a9d6c7b31ebbb35157b6927a45d5c5af49e92c6779a17f",
+  "size": 34900418,
   "pub_date": "2026-12-08",
-  "mandatory": false
+  "mandatory": true
 }

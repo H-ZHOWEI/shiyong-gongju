@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-实用工具 v1.5.0  (单文件 GUI)
+实用工具 v1.5.1  (单文件 GUI)
 ================================
 整合自多个独立小程序，统一在一个带图形界面的软件里：
   * FolderImg2Word   —— 文件夹图片 -> Word（A4 / 2x2 / 7x11cm）
@@ -83,7 +83,7 @@ _PRINTERS = None
 #  - PyInstaller 单文件重启必剥离 _MEIPASS2/_PYI_APPLICATION_HOME_DIR/_PYI_ARCHIVE_FILE 并设
 #    PYINSTALLER_RESET_ENVIRONMENT=1，避免两进程互删 base_library.zip
 # ============================================================
-APP_VERSION = '1.4.5'
+APP_VERSION = '1.5.1'
 GITHUB_OWNER = 'H-ZHOWEI'
 GITHUB_REPO = 'shiyong-gongju'
 UPDATE_MANIFEST_PRIMARY = ('https://raw.githubusercontent.com/%s/%s/main/version.json'
@@ -2035,7 +2035,7 @@ class App:
         top.pack_propagate(False)
         tk.Label(top, text='实用工具', bg='#2c3e50', fg='white',
                  font='AppTitle').pack(side='left', padx=16)
-        tk.Label(top, text='v1.4.3 · 集成多个小工具', bg='#2c3e50', fg='#aab7c4',
+        tk.Label(top, text='v' + APP_VERSION + ' · 集成多个小工具', bg='#2c3e50', fg='#aab7c4',
                  font='AppSmall').pack(side='left', padx=(4, 0))
         self.top_bar = top
         self._build_update_ui()
@@ -3026,6 +3026,15 @@ def _selftest():
     finally:
         globals()['_config_path'] = _old_cfg_path
     print('功能管理：默认空 / 6内置+13预置 / 配置读写 OK')
+
+    # 7) 版本号一致性：APP_VERSION 必须与 version.json 一致，防止漏改导致反复提示更新
+    _vj = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'version.json')
+    if os.path.exists(_vj):
+        with open(_vj, encoding='utf-8') as f:
+            _online = json.load(f).get('version')
+        assert _online == APP_VERSION, ('版本号不一致：APP_VERSION=%s 但 version.json=%s，'
+                                        '会导致更新后仍反复提示！' % (APP_VERSION, _online))
+        print('版本号一致性：APP_VERSION == version.json ==', APP_VERSION, 'OK')
     print('selftest OK')
 
 
