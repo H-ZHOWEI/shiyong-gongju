@@ -1,9 +1,9 @@
 {
-  "version": "1.5.1",
+  "version": "1.5.2",
   "download_url": "https://raw.githubusercontent.com/H-ZHOWEI/shiyong-gongju/main/dist/%E5%AE%9E%E7%94%A8%E5%B7%A5%E5%85%B7.exe",
-  "notes": "修复版本号未同步导致更新后仍反复提示「发现新版本」的问题；标题栏版本改为动态显示。",
-  "sha256": "db7af3a389f1d7b6d6a9d6c7b31ebbb35157b6927a45d5c5af49e92c6779a17f",
-  "size": 34900418,
+  "notes": "功能管理窗口支持 Ctrl+A 全选批量添加/移除、双击单个功能快速添加/移除。",
+  "sha256": "d830d89d544c453ecf54ca83043fa123ae2d02e679eae6012ef77ea6fea1dae9",
+  "size": 34900671,
   "pub_date": "2026-12-08",
-  "mandatory": true
+  "mandatory": false
 }

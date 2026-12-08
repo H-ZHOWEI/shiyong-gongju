@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-实用工具 v1.5.1  (单文件 GUI)
+实用工具 v1.5.2  (单文件 GUI)
 ================================
 整合自多个独立小程序，统一在一个带图形界面的软件里：
   * FolderImg2Word   —— 文件夹图片 -> Word（A4 / 2x2 / 7x11cm）
@@ -83,7 +83,7 @@ _PRINTERS = None
 #  - PyInstaller 单文件重启必剥离 _MEIPASS2/_PYI_APPLICATION_HOME_DIR/_PYI_ARCHIVE_FILE 并设
 #    PYINSTALLER_RESET_ENVIRONMENT=1，避免两进程互删 base_library.zip
 # ============================================================
-APP_VERSION = '1.5.1'
+APP_VERSION = '1.5.2'
 GITHUB_OWNER = 'H-ZHOWEI'
 GITHUB_REPO = 'shiyong-gongju'
 UPDATE_MANIFEST_PRIMARY = ('https://raw.githubusercontent.com/%s/%s/main/version.json'
@@ -2787,6 +2787,7 @@ class ToolManager(tk.Toplevel):
         left.pack(side='left', fill='both', expand=True)
         tk.Label(left, text='可添加的功能', font='AppBold', anchor='w').pack(fill='x')
         self.avail_tree = self._make_tree(left)
+        self.avail_tree.bind('<Double-1>', lambda e: self._add())
 
         mid = tk.Frame(body)
         mid.pack(side='left', fill='y', padx=10)
@@ -2800,25 +2801,38 @@ class ToolManager(tk.Toplevel):
         right.pack(side='left', fill='both', expand=True)
         tk.Label(right, text='已启用（左侧栏顺序）', font='AppBold', anchor='w').pack(fill='x')
         self.enabled_tree = self._make_tree(right)
+        self.enabled_tree.bind('<Double-1>', lambda e: self._remove())
 
         bar = tk.Frame(self)
         bar.pack(fill='x', padx=14, pady=(4, 14))
         ttk.Button(bar, text='新增自定义功能…', command=self._new).pack(side='left')
         ttk.Button(bar, text='编辑选中…', command=self._edit).pack(side='left', padx=8)
         ttk.Button(bar, text='完成', style='Accent.TButton', command=self.destroy).pack(side='right')
-        tk.Label(self, text='修改会立即生效并自动保存；删除只是从侧栏移除，不会删除任何文件。',
+        tk.Label(self, text='提示：可按 Ctrl+A 全选、按住 Ctrl 多选后批量添加/移除；也可双击单个功能快速添加/移除。修改立即生效并自动保存，移除不会删除任何文件。',
                  font='AppSmall', fg='#888').pack(side='bottom', pady=(0, 6))
 
         self._refresh()
 
     def _make_tree(self, parent):
-        tree = ttk.Treeview(parent, columns=('name', 'type'), show='headings', height=16)
+        # selectmode='extended' 支持 Ctrl/Shift 多选
+        tree = ttk.Treeview(parent, columns=('name', 'type'), show='headings', height=16,
+                            selectmode='extended')
         tree.heading('name', text='功能名称')
         tree.heading('type', text='类型')
         tree.column('name', width=300, anchor='w')
         tree.column('type', width=90, anchor='center')
         tree.pack(fill='both', expand=True)
+        # Ctrl+A 全选（两个列表都支持）
+        tree.bind('<Control-a>', lambda e, t=tree: self._select_all(t))
+        tree.bind('<Control-A>', lambda e, t=tree: self._select_all(t))
         return tree
+
+    @staticmethod
+    def _select_all(tree):
+        items = tree.get_children()
+        if items:
+            tree.selection_set(items)
+        return 'break'
 
     def _refresh(self):
         for t in (self.avail_tree, self.enabled_tree):
@@ -2841,23 +2855,27 @@ class ToolManager(tk.Toplevel):
         return True
 
     def _add(self):
-        sel = self.avail_tree.selection()
+        sel = set(self.avail_tree.selection())
         if not sel:
-            messagebox.showinfo('提示', '请先在左边选中一个功能。', parent=self)
+            messagebox.showinfo('提示', '请先在左边选中功能（可按 Ctrl+A 全选，或双击单个功能直接添加）。', parent=self)
             return
+        used = set(s.get('id') for s in self.enabled)
+        added = 0
+        # 按预置顺序添加，保持左侧栏顺序稳定
         for item in BUILTIN_TOOLS + PRESET_TOOLS:
-            if item['id'] == sel[0]:
+            if item['id'] in sel and item['id'] not in used:
                 self.enabled.append(spec_for_menu(item))
-                break
-        self._save()
-        self._refresh()
+                added += 1
+        if added:
+            self._save()
+            self._refresh()
 
     def _remove(self):
-        sel = self.enabled_tree.selection()
+        sel = set(self.enabled_tree.selection())
         if not sel:
-            messagebox.showinfo('提示', '请先在右边选中一个功能。', parent=self)
+            messagebox.showinfo('提示', '请先在右边选中功能（可按 Ctrl+A 全选，或双击单个功能直接移除）。', parent=self)
             return
-        self.enabled = [s for s in self.enabled if s.get('id') != sel[0]]
+        self.enabled = [s for s in self.enabled if s.get('id') not in sel]
         self._save()
         self._refresh()
 
