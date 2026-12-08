@@ -1,9 +1,9 @@
 {
-  "version": "1.5.5",
+  "version": "1.5.6",
   "download_url": "https://raw.githubusercontent.com/H-ZHOWEI/shiyong-gongju/main/dist/%E5%AE%9E%E7%94%A8%E5%B7%A5%E5%85%B7.exe",
-  "notes": "左侧功能列表支持滚动：功能再多也能用鼠标滚轮或滚动条看全，切换功能会自动滚到对应项。",
-  "sha256": "50c94831c22dc99be262870fcd27a03de0c4efeab01f54cace656a6da660a69e",
-  "size": 34905278,
+  "notes": "移除「QQ音乐工具（VIP转mp3）」和「补全下载歌曲信息」两个功能，可选列表里不再出现。",
+  "sha256": "f0b253686b540803b7584a1bce055b78e1c7bccbc69ead66795da6dd36f33f06",
+  "size": 34907378,
   "pub_date": "2026-12-08",
   "mandatory": false
 }

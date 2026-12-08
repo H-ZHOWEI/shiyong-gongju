@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-实用工具 v1.5.5  (单文件 GUI)
+实用工具 v1.5.6  (单文件 GUI)
 ================================
 整合自多个独立小程序，统一在一个带图形界面的软件里：
   * FolderImg2Word   —— 文件夹图片 -> Word（A4 / 2x2 / 7x11cm）
@@ -83,7 +83,7 @@ _PRINTERS = None
 #  - PyInstaller 单文件重启必剥离 _MEIPASS2/_PYI_APPLICATION_HOME_DIR/_PYI_ARCHIVE_FILE 并设
 #    PYINSTALLER_RESET_ENVIRONMENT=1，避免两进程互删 base_library.zip
 # ============================================================
-APP_VERSION = '1.5.5'
+APP_VERSION = '1.5.6'
 GITHUB_OWNER = 'H-ZHOWEI'
 GITHUB_REPO = 'shiyong-gongju'
 UPDATE_MANIFEST_PRIMARY = ('https://raw.githubusercontent.com/%s/%s/main/version.json'
@@ -1388,7 +1388,8 @@ class TranslateTool(WebLinkTool):
 # 功能管理：预置功能 / 自定义功能 / 配置持久化
 #   用户决定左侧栏显示哪些功能；默认一个都不显示。
 # ============================================================
-TOOL_SOURCE_ROOT = r'G:\待删除\实用工具'
+# 已下线的功能 id：不再出现在可选/已启用列表里，旧配置读到会自动剔除
+REMOVED_TOOL_IDS = {'preset_qqmusic', 'preset_musictag'}
 
 # 内置功能工厂（功能本体在文件后面定义，lambda 在运行时才求值）
 BUILTIN_TOOLS = [
@@ -1441,13 +1442,6 @@ PRESET_TOOLS = [
     {'id': 'preset_wechat_multi', 'name': '微信多开', 'type': 'program',
      'paths': [r'E:\Program Files (x86)\微信\Weixin\Weixin.exe'] * 2,
      'intro': '功能介绍：一次启动两个微信进程，实现简单多开。\n用法：添加后点「▶ 启动」，会连续启动两次微信主程序。\n如果微信装在别的盘，请在「管理功能 → 编辑」里改路径。'},
-    {'id': 'preset_qqmusic', 'name': 'QQ音乐工具（VIP转mp3）', 'type': 'program',
-     'paths': [os.path.join(TOOL_SOURCE_ROOT, 'QQ音乐VIP转mp3', 'QQMusic', 'QQMusic', 'QQMusic.exe')],
-     'intro': '功能介绍：打开你放在资料文件夹里的绿色版 QQ音乐工具目录中的主程序。\n用法：添加后点「▶ 启动」；若提示找不到程序，请在「管理功能 → 编辑」里改路径。\n本软件只负责启动本机已有的程序，不内置、不修改任何音乐文件。'},
-    {'id': 'preset_musictag', 'name': '补全下载歌曲信息', 'type': 'folder',
-     'paths': [os.path.join(TOOL_SOURCE_ROOT, '补全下载歌曲信息')],
-     'extra_files': [os.path.join(TOOL_SOURCE_ROOT, '补全下载歌曲信息', '升级前请先读.txt')],
-     'intro': '功能介绍：打开「补全下载歌曲信息」工具文件夹，里面是多个版本的 MusicTag 压缩包。\n用法：点击“📂 打开文件夹”查看；“升级前请先读.txt”里有版本升级说明。\n如文件夹被移动，请在「管理功能 → 编辑」里改路径。'},
 ]
 
 
@@ -1468,6 +1462,9 @@ def load_tool_config():
         with open(_config_path(), 'r', encoding='utf-8') as f:
             cfg = json.load(f)
         if isinstance(cfg, dict) and isinstance(cfg.get('enabled'), list):
+            # 已下线的功能：老配置里可能还留着，读的时候直接剔除
+            cfg['enabled'] = [s for s in cfg['enabled']
+                              if s.get('id') not in REMOVED_TOOL_IDS]
             return cfg
     except Exception:
         pass
@@ -3161,7 +3158,8 @@ def _selftest():
             os.remove(_test_cfg)
         globals()['_config_path'] = lambda: _test_cfg
         assert load_tool_config() == {'enabled': []}, '默认应为不启用任何功能'
-        assert len(BUILTIN_TOOLS) == 6 and len(PRESET_TOOLS) == 13, '预置功能数量不符'
+        assert len(BUILTIN_TOOLS) == 6 and len(PRESET_TOOLS) == 11, '预置功能数量不符'
+        assert not any(i['id'] in REMOVED_TOOL_IDS for i in PRESET_TOOLS), '已下线功能不应再出现'
         for _item in BUILTIN_TOOLS + PRESET_TOOLS:
             _spec = spec_for_menu(_item)
             _tool = make_tool(_spec)
@@ -3169,10 +3167,15 @@ def _selftest():
         _demo = [spec_for_menu(PRESET_TOOLS[0]), spec_for_menu(PRESET_TOOLS[-1])]
         assert save_tool_config({'enabled': _demo})
         assert [s.get('id') for s in load_tool_config()['enabled']] == [s['id'] for s in _demo]
+        # 旧配置里残留的已下线功能应被自动剔除
+        assert save_tool_config({'enabled': _demo + [
+            {'id': 'preset_qqmusic', 'name': 'QQ音乐工具（VIP转mp3）', 'type': 'program'},
+            {'id': 'preset_musictag', 'name': '补全下载歌曲信息', 'type': 'folder'}]})
+        assert [s.get('id') for s in load_tool_config()['enabled']] == [s['id'] for s in _demo]
         os.remove(_test_cfg)
     finally:
         globals()['_config_path'] = _old_cfg_path
-    print('功能管理：默认空 / 6内置+13预置 / 配置读写 OK')
+    print('功能管理：默认空 / 6内置+11预置 / 配置读写 / 下线功能自动剔除 OK')
 
     # 7) 版本号一致性：APP_VERSION 必须与 version.json 一致，防止漏改导致反复提示更新
     _vj = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'version.json')
