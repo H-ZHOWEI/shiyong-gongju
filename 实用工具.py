@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-实用工具 v1.5.2  (单文件 GUI)
+实用工具 v1.5.3  (单文件 GUI)
 ================================
 整合自多个独立小程序，统一在一个带图形界面的软件里：
   * FolderImg2Word   —— 文件夹图片 -> Word（A4 / 2x2 / 7x11cm）
@@ -83,7 +83,7 @@ _PRINTERS = None
 #  - PyInstaller 单文件重启必剥离 _MEIPASS2/_PYI_APPLICATION_HOME_DIR/_PYI_ARCHIVE_FILE 并设
 #    PYINSTALLER_RESET_ENVIRONMENT=1，避免两进程互删 base_library.zip
 # ============================================================
-APP_VERSION = '1.5.2'
+APP_VERSION = '1.5.3'
 GITHUB_OWNER = 'H-ZHOWEI'
 GITHUB_REPO = 'shiyong-gongju'
 UPDATE_MANIFEST_PRIMARY = ('https://raw.githubusercontent.com/%s/%s/main/version.json'
@@ -228,28 +228,56 @@ def _http_get_bytes(url, start=None, end=None, timeout=30):
         return r.read()
 
 
-def _fetch_manifest(urls):
-    """并发请求多个清单地址，返回 (best_dict, hit_source) 或 (None, None)。"""
+_LAST_MANIFEST_ERRORS = []   # 最近一次取清单的各地址失败原因（手动排查用）
+
+
+def _fetch_manifest(urls, retries=2, timeout=8):
+    """并发请求多个清单地址，任一成功即刻返回。
+
+    - 每个地址失败自动重试（默认 2 次），抗瞬时网络抖动；
+    - 避免"等最慢的那个"，谁先拿到有效清单就用谁；
+    - 全部失败时记录各地址原因到 _LAST_MANIFEST_ERRORS，便于排查。
+    返回 (best_dict, hit_source) 或 (None, None)。
+    """
     results = {}
+    errors = {}
+    lock = threading.Lock()
+    done = threading.Event()
 
     def worker(u):
-        try:
-            raw = _http_get_bytes(u, timeout=10)
-            txt = raw.decode('utf-8', 'replace')
-            if not txt.lstrip().startswith('{'):
+        for attempt in range(retries):
+            if done.is_set():
                 return
-            d = json.loads(txt)
-            if isinstance(d, dict) and d.get('version'):
-                # 校验 download_url 存在
-                if d.get('download_url'):
-                    results[u] = d
-        except Exception:
-            pass
+            try:
+                raw = _http_get_bytes(u, timeout=timeout)
+                txt = raw.decode('utf-8', 'replace')
+                if not txt.lstrip().startswith('{'):
+                    with lock:
+                        errors[u] = '返回内容不是 JSON（可能被劫持/拦截）'
+                    continue
+                d = json.loads(txt)
+                if isinstance(d, dict) and d.get('version') and d.get('download_url'):
+                    with lock:
+                        results[u] = d
+                    done.set()
+                    return
+                with lock:
+                    errors[u] = '清单缺少 version/download_url 字段'
+            except Exception as e:
+                with lock:
+                    errors[u] = '%s: %s' % (type(e).__name__, str(e)[:80])
+            time.sleep(0.4)
+
     ths = [threading.Thread(target=worker, args=(u,), daemon=True) for u in urls]
     for t in ths:
         t.start()
     for t in ths:
-        t.join(timeout=12)
+        t.join(timeout=(timeout + 2) * retries)
+        if results:
+            break   # 已有结果，不必再等其余线程
+    global _LAST_MANIFEST_ERRORS
+    with lock:
+        _LAST_MANIFEST_ERRORS = ['%s -> %s' % (u, errors.get(u, '超时')) for u in urls]
     if not results:
         return None, None
     best = max(results, key=lambda u: parse_version(results[u].get('version', '0')))
@@ -2538,9 +2566,19 @@ class App:
     def _on_manifest(self, manifest, hit_source, manual):
         self.update_btn.config(state=tk.NORMAL)
         if not manifest:
-            self.update_status.config(text='检查失败（网络/地址）', fg='#aab7c4')
+            self.update_status.config(text='检查失败（网络/地址），点「检查更新」重试', fg='#ffb3b3')
             if manual:
-                messagebox.showwarning('检查更新', '暂时无法连接更新服务器，请稍后再试。')
+                detail = '\n'.join(_LAST_MANIFEST_ERRORS[:5]) or '（无详细信息）'
+                self.log('检查更新失败，各镜像结果：')
+                for line in _LAST_MANIFEST_ERRORS:
+                    self.log('  ' + line)
+                messagebox.showwarning(
+                    '检查更新失败',
+                    '暂时无法连接更新服务器（已自动重试并尝试 4 个镜像）。\n\n'
+                    '常见原因：网络波动、DNS 改错、代理或防火墙拦截 GitHub。\n'
+                    '请稍后点右上角「检查更新」再试一次；若持续失败，可在浏览器打开：\n'
+                    + UPDATE_MANIFEST_PRIMARY + '\n\n各镜像结果：\n' + detail,
+                    parent=self.root if hasattr(self, 'root') else None)
             return
         latest = manifest.get('version', '0')
         self.update_status.config(text='线上 v%s · %s' % (latest, self._short_source(hit_source)),
@@ -3059,6 +3097,22 @@ def _selftest():
 if __name__ == '__main__':
     if '--selftest' in sys.argv:
         _selftest()
+    elif '--updatecheck' in sys.argv:
+        # 诊断更新链路：逐个镜像打印是否可取到清单与版本号
+        print('本机版本：', APP_VERSION)
+        _urls = _mirror_urls(UPDATE_MANIFEST_PRIMARY)
+        for _u in _urls:
+            _t = time.time()
+            try:
+                _b = _http_get_bytes(_u, timeout=10).decode('utf-8', 'replace')
+                _d = json.loads(_b)
+                print('OK  %5.1fs  %-16s  线上 v%s' % (time.time() - _t, _u.split('/')[2], _d.get('version')))
+            except Exception as _e:
+                print('ERR %5.1fs  %-16s  %s: %s' % (time.time() - _t, _u.split('/')[2],
+                                                     type(_e).__name__, str(_e)[:100]))
+        _d, _hit = _fetch_manifest(_urls)
+        print('综合结果：', ('线上 v' + _d['version']) if _d else '全部失败', '命中', _hit)
+        sys.exit(0)
     elif '--tkprobe' in sys.argv:
         # 打包后验证 Tcl/Tk 能否真正初始化（selftest 不建 Tk，测不出 init.tcl 问题）
         try:
