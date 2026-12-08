@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-实用工具 v1.5.3  (单文件 GUI)
+实用工具 v1.5.4  (单文件 GUI)
 ================================
 整合自多个独立小程序，统一在一个带图形界面的软件里：
   * FolderImg2Word   —— 文件夹图片 -> Word（A4 / 2x2 / 7x11cm）
@@ -83,7 +83,7 @@ _PRINTERS = None
 #  - PyInstaller 单文件重启必剥离 _MEIPASS2/_PYI_APPLICATION_HOME_DIR/_PYI_ARCHIVE_FILE 并设
 #    PYINSTALLER_RESET_ENVIRONMENT=1，避免两进程互删 base_library.zip
 # ============================================================
-APP_VERSION = '1.5.3'
+APP_VERSION = '1.5.4'
 GITHUB_OWNER = 'H-ZHOWEI'
 GITHUB_REPO = 'shiyong-gongju'
 UPDATE_MANIFEST_PRIMARY = ('https://raw.githubusercontent.com/%s/%s/main/version.json'
@@ -164,8 +164,13 @@ def _icon_path():
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), 'app_icon.ico')
 
 
+def _api_manifest_url():
+    """GitHub Contents API 地址：实时、不受 raw CDN 缓存影响（内容为 base64）。"""
+    return 'https://api.github.com/repos/%s/%s/contents/version.json' % (GITHUB_OWNER, GITHUB_REPO)
+
+
 def _mirror_urls(primary):
-    """清单/下载地址 -> 多镜像列表（直链 + 代理镜像）。不使用 jsDelivr。"""
+    """清单/下载地址 -> 多镜像列表（直链 + 代理镜像 + GitHub API 兜底）。不使用 jsDelivr。"""
     urls = [primary]
     for p in _EXE_MIRROR_PREFIX:
         urls.append(p.rstrip('/') + '/' + primary)
@@ -175,6 +180,11 @@ def _mirror_urls(primary):
                      r'github.com/\1/\2/raw/main/', alt, count=1)
         if alt != primary:
             urls.append(alt)
+    if primary.endswith('version.json') and ('raw.githubusercontent.com/%s/%s/'
+                                             % (GITHUB_OWNER, GITHUB_REPO)) in primary:
+        # 仅官方仓库才加 API 兜底，避免干扰用户自定义地址（如本地测试清单）
+        # API 实时返回最新提交内容，绕开 raw 的 CDN 缓存（避免读到旧版本误判“已是最新”）
+        urls.append(_api_manifest_url())
     return urls
 
 
@@ -220,7 +230,7 @@ def save_update_config(cfg):
 
 
 def _http_get_bytes(url, start=None, end=None, timeout=30):
-    headers = {'User-Agent': 'Mozilla/5.0'}
+    headers = {'User-Agent': 'Mozilla/5.0', 'Accept': 'application/vnd.github+json, */*'}
     if start is not None:
         headers['Range'] = 'bytes=%d-%s' % (start, end if end is not None else '')
     req = urllib.request.Request(url, headers=headers)
@@ -256,6 +266,10 @@ def _fetch_manifest(urls, retries=2, timeout=8):
                         errors[u] = '返回内容不是 JSON（可能被劫持/拦截）'
                     continue
                 d = json.loads(txt)
+                # GitHub Contents API：{"content": "<base64>", "encoding": "base64", ...}
+                if isinstance(d, dict) and d.get('encoding') == 'base64' and d.get('content'):
+                    import base64
+                    d = json.loads(base64.b64decode(d['content']).decode('utf-8', 'replace'))
                 if isinstance(d, dict) and d.get('version') and d.get('download_url'):
                     with lock:
                         results[u] = d
@@ -3106,6 +3120,9 @@ if __name__ == '__main__':
             try:
                 _b = _http_get_bytes(_u, timeout=10).decode('utf-8', 'replace')
                 _d = json.loads(_b)
+                if isinstance(_d, dict) and _d.get('encoding') == 'base64' and _d.get('content'):
+                    import base64 as _b64
+                    _d = json.loads(_b64.b64decode(_d['content']).decode('utf-8', 'replace'))
                 print('OK  %5.1fs  %-16s  线上 v%s' % (time.time() - _t, _u.split('/')[2], _d.get('version')))
             except Exception as _e:
                 print('ERR %5.1fs  %-16s  %s: %s' % (time.time() - _t, _u.split('/')[2],
