@@ -1,9 +1,9 @@
 {
-  "version": "1.5.4",
+  "version": "1.5.5",
   "download_url": "https://raw.githubusercontent.com/H-ZHOWEI/shiyong-gongju/main/dist/%E5%AE%9E%E7%94%A8%E5%B7%A5%E5%85%B7.exe",
-  "notes": "新增 GitHub API 实时清单源，避免 raw 镜像 CDN 缓存导致误判「已是最新」；检查更新更稳。",
-  "sha256": "4dd9119eef3ca5afaf217581b714fd0dad41a5534bd26f396e5a5b902ac9561b",
-  "size": 34903294,
+  "notes": "左侧功能列表支持滚动：功能再多也能用鼠标滚轮或滚动条看全，切换功能会自动滚到对应项。",
+  "sha256": "50c94831c22dc99be262870fcd27a03de0c4efeab01f54cace656a6da660a69e",
+  "size": 34905278,
   "pub_date": "2026-12-08",
   "mandatory": false
 }

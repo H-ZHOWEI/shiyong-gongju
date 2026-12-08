@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-实用工具 v1.5.4  (单文件 GUI)
+实用工具 v1.5.5  (单文件 GUI)
 ================================
 整合自多个独立小程序，统一在一个带图形界面的软件里：
   * FolderImg2Word   —— 文件夹图片 -> Word（A4 / 2x2 / 7x11cm）
@@ -83,7 +83,7 @@ _PRINTERS = None
 #  - PyInstaller 单文件重启必剥离 _MEIPASS2/_PYI_APPLICATION_HOME_DIR/_PYI_ARCHIVE_FILE 并设
 #    PYINSTALLER_RESET_ENVIRONMENT=1，避免两进程互删 base_library.zip
 # ============================================================
-APP_VERSION = '1.5.4'
+APP_VERSION = '1.5.5'
 GITHUB_OWNER = 'H-ZHOWEI'
 GITHUB_REPO = 'shiyong-gongju'
 UPDATE_MANIFEST_PRIMARY = ('https://raw.githubusercontent.com/%s/%s/main/version.json'
@@ -2094,8 +2094,23 @@ class App:
         self.nav_frame.pack_propagate(False)
         tk.Label(self.nav_frame, text='功能列表', bg='#f4f6f8', fg='#34495e',
                  font='AppNavTitle').pack(anchor='w', padx=14, pady=(12, 6))
-        self.nav_list = tk.Frame(self.nav_frame, bg='#f4f6f8')
-        self.nav_list.pack(side='top', fill='both', expand=True)
+        # 可滚动导航区：功能多时可用滚轮/滚动条看全（Canvas + Scrollbar）
+        nav_wrap = tk.Frame(self.nav_frame, bg='#f4f6f8')
+        nav_wrap.pack(side='top', fill='both', expand=True)
+        nav_wrap.rowconfigure(0, weight=1)
+        nav_wrap.columnconfigure(0, weight=1)
+        self.nav_canvas = tk.Canvas(nav_wrap, bg='#f4f6f8', highlightthickness=0, bd=0)
+        self.nav_canvas.grid(row=0, column=0, sticky='nsew')
+        self.nav_scroll = ttk.Scrollbar(nav_wrap, orient='vertical',
+                                        command=self.nav_canvas.yview)
+        self.nav_canvas.configure(yscrollcommand=self.nav_scroll.set)
+        self.nav_list = tk.Frame(self.nav_canvas, bg='#f4f6f8')
+        self._nav_window = self.nav_canvas.create_window((0, 0), window=self.nav_list,
+                                                         anchor='nw')
+        self.nav_list.bind('<Configure>', self._on_nav_inner_config)
+        self.nav_canvas.bind('<Configure>', self._on_nav_canvas_config)
+        for _w in (self.nav_canvas, self.nav_list, nav_wrap):
+            _w.bind('<MouseWheel>', self._on_nav_wheel)
         ttk.Button(self.nav_frame, text='⚙ 管理功能', command=self.open_tool_manager,
                    style='Link.TButton').pack(side='bottom', fill='x', padx=6, pady=(4, 10))
 
@@ -2207,6 +2222,11 @@ class App:
         except Exception:
             pass
         tag = '默认' if abs(scale - 1.0) < 1e-6 else ('%.1fx' % scale)
+        # 字号变化会改变导航按钮高度，刷新滚动区域
+        try:
+            self.nav_list.after_idle(self._on_nav_inner_config)
+        except Exception:
+            pass
         self.log('字体大小已调整：%s。' % tag)
 
     def _show_about(self):
@@ -2224,6 +2244,35 @@ class App:
                    style='Accent.TButton').pack(pady=(8, 0))
 
     # ---------- 导航 ----------
+    def _on_nav_inner_config(self, event=None):
+        """导航内容尺寸变化时更新滚动区域，并按需显示/隐藏滚动条。"""
+        try:
+            self.nav_canvas.configure(scrollregion=self.nav_canvas.bbox('all'))
+            need = self.nav_list.winfo_reqheight() > self.nav_canvas.winfo_height()
+            if need and not self.nav_scroll.winfo_ismapped():
+                self.nav_scroll.grid(row=0, column=1, sticky='ns')
+            elif not need and self.nav_scroll.winfo_ismapped():
+                self.nav_scroll.grid_remove()
+                self.nav_canvas.yview_moveto(0)
+        except Exception:
+            pass
+
+    def _on_nav_canvas_config(self, event):
+        """窗口变窄/变宽时，让导航内容宽度跟随画布，避免按钮被裁。"""
+        try:
+            self.nav_canvas.itemconfigure(self._nav_window, width=event.width)
+        except Exception:
+            pass
+
+    def _on_nav_wheel(self, event):
+        """鼠标滚轮滚动导航列表（只在内容超出时生效）。"""
+        try:
+            if self.nav_list.winfo_reqheight() > self.nav_canvas.winfo_height():
+                self.nav_canvas.yview_scroll(-1 if event.delta > 0 else 1, 'units')
+                return 'break'
+        except Exception:
+            pass
+
     def _build_nav(self):
         for w in self.nav_list.winfo_children():
             w.destroy()
@@ -2234,7 +2283,34 @@ class App:
                           font='AppBase', padx=14, pady=8,
                           command=lambda idx=i: self._select(idx))
             b.pack(side='top', fill='x', padx=6, pady=2)
+            b.bind('<MouseWheel>', self._on_nav_wheel)
             self.nav_buttons.append(b)
+        # 重建后回到顶部并刷新滚动条显隐
+        self.nav_canvas.yview_moveto(0)
+        self.nav_list.after_idle(self._on_nav_inner_config)
+
+    def _scroll_nav_to(self, idx):
+        """让选中的导航项自动滚入可视区域。"""
+        try:
+            if idx < 0 or idx >= len(self.nav_buttons):
+                return
+            self.nav_list.update_idletasks()
+            total = self.nav_list.winfo_reqheight()
+            view_h = self.nav_canvas.winfo_height()
+            if total <= view_h or view_h <= 0:
+                return
+            b = self.nav_buttons[idx]
+            top = b.winfo_y()
+            h = b.winfo_height()
+            first, last = self.nav_canvas.yview()
+            cur_top = first * total
+            cur_bottom = last * total
+            if top < cur_top:
+                self.nav_canvas.yview_moveto(max(0.0, top / total))
+            elif top + h > cur_bottom:
+                self.nav_canvas.yview_moveto(max(0.0, min(1.0, (top + h - view_h) / total)))
+        except Exception:
+            pass
 
     def _show_empty_panel(self):
         """左侧没有启用任何功能时的引导页。"""
@@ -2275,6 +2351,7 @@ class App:
         for i, b in enumerate(self.nav_buttons):
             b.config(bg='#4CAF50' if i == idx else '#f4f6f8',
                      fg='white' if i == idx else '#2c3e50')
+        self._scroll_nav_to(idx)
         for w in self.panel.winfo_children():
             w.destroy()
         # 顶部：功能名 + 功能介绍按钮（介绍改为点击弹窗，不默认展开）
